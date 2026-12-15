@@ -107,6 +107,7 @@ Para tarefas compostas por múltiplos agentes/subagentes, documente o fluxo em `
 | Agente | Tipo | Papel | Caminho |
 | :--- | :--- | :--- | :--- |
 | `arquiteto` | `agent` | Define arquitetura, seleciona skills no `INDEX.md` e quebra em subtarefas | [agents/arquiteto.md](./arquiteto.md) |
+| `arquiteto-prompts` | `agent` | Transforma pedidos do estúdio em prompts prontos para `agy`, Claude Code e Codex CLI | [agents/arquiteto-prompts.md](./arquiteto-prompts.md) |
 | `executor-dev` | `subagent` | Implementa código seguindo `superpowers`, valida e testa | [agents/executor-dev.md](./executor-dev.md) |
 | `diretor-arte-video` | `subagent` | Atua com `anti-ai-design`, Motion Design/Remotion, `repertorio-multimodal`, Blender e ponte Adobe | [agents/diretor-arte-video.md](./diretor-arte-video.md) |
 | `brand-designer` | `subagent` | Audita apresentações -> `brand.json`, gera Brandbook/Guide Visual/Apresentação HTML, Motion e exporta Standalone + PDFs Alta/Low | [agents/brand-designer.md](./brand-designer.md) |
