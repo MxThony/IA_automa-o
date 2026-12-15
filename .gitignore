@@ -1,0 +1,37 @@
+# macOS
+.DS_Store
+._*
+
+# Secrets & local environment
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Node
+node_modules/
+
+# Logs & temp
+*.log
+.tmp/
+
+# Heavy media files (repertorio/ e saidas locais)
+*.mp4
+*.mov
+*.mkv
+*.wav
+*.avi
+*.m4v
+*.mxf
+*.flac
+*.mp3
+*.aif
+*.aiff
+repertorio/videos/*
+!repertorio/videos/.gitkeep
+

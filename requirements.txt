@@ -1,0 +1,13 @@
+# Dependencias base dos scripts utilitarios (IA_automa-o)
+python-dotenv>=1.0.1
+requests>=2.32.0
+Pillow>=10.4.0
+
+# Exportacao de Branding (HTML Standalone + PDF Alta + PDF Low + leitura de apresentacoes)
+playwright>=1.48.0
+pypdf>=5.0.0
+python-pptx>=1.0.2
+
+# Pipeline multimodal e edicao no terminal (opcionais - instale conforme o uso)
+# scenedetect[opencv]>=0.6.4
+# auto-editor>=24.0.0
