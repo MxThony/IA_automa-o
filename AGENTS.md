@@ -5,17 +5,20 @@ Este arquivo espelha [`GEMINI.md`](./GEMINI.md) para compatibilidade com múltip
 ## 1. Economia de Contexto
 - Leia primeiro apenas [`skills/INDEX.md`](./skills/INDEX.md) e carregue skills completas sob demanda.
 
-## 2. Atalhos Permanentes de Aulas no Obsidian (`play` / `encerrar`)
+## 2. Atalhos Permanentes de Aulas no Obsidian (`play` / `pausar` / `encerrar`)
 
 - **`play`** ou **`play <titulo>`** ou **`play <curso> | <modulo> | <titulo>`**:
-  1. Encerre qualquer gravação anterior pendente (`--stop`).
-  2. Inicie imediatamente em segundo plano:
+  1. Inicie imediatamente em segundo plano (sem chamar `--stop` antes, pois o próprio `--play` encerra gravações ativas e preserva aulas pausadas):
      ```zsh
      .venv/bin/python -u scripts/anotar_aula.py --play "<argumentos_ou_vazio>"
      ```
-     Presets fixos do `--play`: `--device "BlackHole"`, `--block-seconds 90`, `--llm ollama`, `--llm-model qwen2.5:7b`, `--finish-status concluida`, mantendo último curso/módulo em `~/.config/anotar_aula/last_session.json` e auto-numerando a próxima aula quando aplicável.
-  3. Aguarde a confirmação `Gravando continuamente...` e informe o link da nota no Obsidian.
+     Presets fixos do `--play`: `--device "BlackHole"`, `--block-seconds 90`, `--llm ollama`, `--llm-model qwen2.5:7b`, `--finish-status concluida`. Se a aula anterior estiver pausada (`paused: true`) e nenhum novo título for passado, retoma exatamente a mesma aula de onde parou; caso contrário mantém último curso/módulo e auto-numera a próxima aula.
+  2. Aguarde a confirmação `Gravando continuamente...` e informe o link da nota no Obsidian.
+
+- **`pausar`**:
+  1. Execute `.venv/bin/python scripts/anotar_aula.py --pause` (suspende a captura salvando o trecho parcial, mantém `status: em-andamento` e `paused: true` sem encerrar a nota).
+  2. Confirme a pausa e informe que basta digitar `play` para retomar a mesma aula.
 
 - **`encerrar`**:
-  1. Execute `.venv/bin/python scripts/anotar_aula.py --stop` (envia `SIGINT` limpo, aguarda o processamento do último bloco e marca `status: concluida`).
+  1. Execute `.venv/bin/python scripts/anotar_aula.py --stop` (envia `SIGINT` limpo ou fecha uma sessão pausada, aguarda o último bloco e marca `status: concluida`).
   2. Confirme o salvamento e informe o link da nota final no Obsidian.

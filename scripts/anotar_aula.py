@@ -60,6 +60,7 @@ RAW_DIR_NAME = "_transcricoes"
 STATE_DIR = Path.home() / ".config" / "anotar_aula"
 STATE_FILE = STATE_DIR / "last_session.json"
 PID_FILE = STATE_DIR / "active.pid"
+PAUSE_FLAG_FILE = STATE_DIR / "pause.flag"
 DEFAULT_LOG_FILE = STATE_DIR / "last_run.log"
 
 MIN_BLOCK_SECONDS = 60
@@ -1386,6 +1387,7 @@ def save_last_session(
     titulo: str,
     block_count: int,
     note_path: Path,
+    paused: bool = False,
 ) -> None:
     try:
         STATE_DIR.mkdir(parents=True, exist_ok=True)
@@ -1395,11 +1397,36 @@ def save_last_session(
             "titulo": titulo,
             "block_count": block_count,
             "note_path": str(note_path),
+            "paused": paused,
             "updated_at": dt.datetime.now().isoformat(timespec="seconds"),
         }
         STATE_FILE.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     except Exception:
         pass
+
+
+def update_note_frontmatter_status(note_path: Path, new_status: str) -> bool:
+    """Atualiza apenas o campo status no frontmatter YAML de uma nota existente."""
+    if not note_path.is_file():
+        return False
+    content = note_path.read_text(encoding="utf-8")
+    match = re.match(r"^(---\s*\n)(.*?)(\n---\s*\n)", content, flags=re.DOTALL)
+    if not match:
+        return False
+    fm_body = match.group(2)
+    if re.search(r"^status:\s*\S+", fm_body, flags=re.MULTILINE):
+        new_fm_body = re.sub(
+            r"^status:\s*\S+",
+            f"status: {new_status}",
+            fm_body,
+            count=1,
+            flags=re.MULTILINE,
+        )
+    else:
+        new_fm_body = f"{fm_body}\nstatus: {new_status}"
+    updated = f"{match.group(1)}{new_fm_body}{match.group(3)}{content[match.end():]}"
+    atomic_write_text(note_path, updated)
+    return True
 
 
 def find_running_pids() -> list[int]:
@@ -1439,27 +1466,7 @@ def find_running_pids() -> list[int]:
     return sorted(pids)
 
 
-def stop_running_sessions(wait_seconds: int = 45, quiet: bool = False) -> int:
-    """Envia SIGINT limpo para gravacoes em andamento e aguarda fechamento do ultimo bloco."""
-    pids = find_running_pids()
-    if not pids:
-        if not quiet:
-            print("Nenhuma gravacao do anotar_aula.py em andamento.")
-        try:
-            if PID_FILE.exists():
-                PID_FILE.unlink()
-        except OSError:
-            pass
-        return 0
-
-    for pid in pids:
-        try:
-            os.kill(pid, signal.SIGINT)
-            if not quiet:
-                print(f"[encerrar] SIGINT enviado para PID {pid}. Aguardando fechamento do ultimo bloco...")
-        except OSError:
-            pass
-
+def _wait_pids_exit(pids: list[int], wait_seconds: int) -> list[int]:
     deadline = time.monotonic() + wait_seconds
     while time.monotonic() < deadline:
         alive = []
@@ -1470,7 +1477,7 @@ def stop_running_sessions(wait_seconds: int = 45, quiet: bool = False) -> int:
             except OSError:
                 pass
         if not alive:
-            break
+            return []
         time.sleep(0.5)
 
     still_alive = []
@@ -1480,7 +1487,130 @@ def stop_running_sessions(wait_seconds: int = 45, quiet: bool = False) -> int:
             still_alive.append(pid)
         except OSError:
             pass
+    return still_alive
 
+
+def pause_running_sessions(wait_seconds: int = 45) -> int:
+    """Suspende a captura de audio da aula atual mantendo a nota aberta (status: em-andamento)."""
+    pids = find_running_pids()
+    if not pids:
+        state = load_last_session()
+        if state.get("paused"):
+            print(f"[pausar] A aula '{state.get('titulo', '')}' ja esta pausada (status: em-andamento).")
+            if state.get("note_path"):
+                print(f"[pausar] Nota: {state['note_path']}")
+            print("[pausar] Digite 'play' para retomar de onde parou.")
+            return 0
+        print("Nenhuma gravacao do anotar_aula.py em andamento para pausar.")
+        return 0
+
+    try:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        PAUSE_FLAG_FILE.write_text("pause\n", encoding="utf-8")
+    except OSError:
+        pass
+
+    for pid in pids:
+        try:
+            os.kill(pid, signal.SIGINT)
+            print(f"[pausar] Pausando PID {pid} e salvando trecho parcial sem encerrar a aula...")
+        except OSError:
+            pass
+
+    still_alive = _wait_pids_exit(pids, wait_seconds)
+    try:
+        if PAUSE_FLAG_FILE.exists():
+            PAUSE_FLAG_FILE.unlink()
+    except OSError:
+        pass
+
+    if still_alive:
+        print(
+            f"[pausar] Aviso: PID(s) {still_alive} ainda finalizando apos {wait_seconds}s.",
+            file=sys.stderr,
+        )
+        return 1
+
+    try:
+        if PID_FILE.exists():
+            PID_FILE.unlink()
+    except OSError:
+        pass
+
+    state = load_last_session()
+    note_path_str = str(state.get("note_path") or "").strip()
+    if note_path_str:
+        note_p = Path(note_path_str)
+        # Garante status em-andamento mesmo se o processo pausado foi iniciado antes desta versao
+        update_note_frontmatter_status(note_p, "em-andamento")
+        save_last_session(
+            curso=str(state.get("curso") or ""),
+            modulo=str(state.get("modulo") or ""),
+            titulo=str(state.get("titulo") or ""),
+            block_count=int(state.get("block_count") or 0),
+            note_path=note_p,
+            paused=True,
+        )
+        print("[pausar] Gravacao pausada com seguranca (status mantido: em-andamento).")
+        print(f"[pausar] Nota aberta: {note_path_str}")
+        print("[pausar] Digite 'play' para retomar exatamente de onde parou.")
+    else:
+        print("[pausar] Gravacao pausada com seguranca.")
+    return 0
+
+
+def stop_running_sessions(
+    wait_seconds: int = 45,
+    quiet: bool = False,
+    finalize_paused: bool = True,
+) -> int:
+    """Envia SIGINT limpo para gravacoes em andamento e aguarda fechamento do ultimo bloco."""
+    try:
+        if PAUSE_FLAG_FILE.exists():
+            PAUSE_FLAG_FILE.unlink()
+    except OSError:
+        pass
+
+    pids = find_running_pids()
+    if not pids:
+        try:
+            if PID_FILE.exists():
+                PID_FILE.unlink()
+        except OSError:
+            pass
+
+        state = load_last_session()
+        if finalize_paused and state.get("paused"):
+            note_path_str = str(state.get("note_path") or "").strip()
+            if note_path_str:
+                note_p = Path(note_path_str)
+                update_note_frontmatter_status(note_p, "concluida")
+                save_last_session(
+                    curso=str(state.get("curso") or ""),
+                    modulo=str(state.get("modulo") or ""),
+                    titulo=str(state.get("titulo") or ""),
+                    block_count=int(state.get("block_count") or 0),
+                    note_path=note_p,
+                    paused=False,
+                )
+                if not quiet:
+                    print("[encerrar] Aula pausada encerrada e salva com sucesso (status: concluida).")
+                    print(f"[encerrar] Nota: {note_path_str}")
+                return 0
+
+        if not quiet:
+            print("Nenhuma gravacao do anotar_aula.py em andamento.")
+        return 0
+
+    for pid in pids:
+        try:
+            os.kill(pid, signal.SIGINT)
+            if not quiet:
+                print(f"[encerrar] SIGINT enviado para PID {pid}. Aguardando fechamento do ultimo bloco...")
+        except OSError:
+            pass
+
+    still_alive = _wait_pids_exit(pids, wait_seconds)
     if still_alive:
         print(
             f"[encerrar] Aviso: PID(s) {still_alive} ainda finalizando apos {wait_seconds}s.",
@@ -1536,11 +1666,12 @@ def resolve_play_spec(play_spec: str, vault_dir: Path) -> tuple[str, str, str]:
     last_modulo = str(state.get("modulo") or "").strip()
     last_titulo = str(state.get("titulo") or "").strip()
     last_blocks = int(state.get("block_count") or 0)
+    last_paused = bool(state.get("paused"))
 
     spec = (play_spec or "").strip()
     if not spec:
-        # Se a ultima sessao nao registrou nenhum bloco (ex.: encerrada antes do play), retoma a mesma aula
-        if last_titulo and last_blocks == 0:
+        # Retoma a mesma aula se estiver pausada ou se nao gravou nenhum bloco ainda
+        if last_titulo and (last_paused or last_blocks == 0):
             return last_curso, last_modulo, last_titulo
         nxt = next_lesson_number(vault_dir, last_curso, last_titulo)
         return last_curso, last_modulo, f"{nxt:02d} - Aula {nxt:02d}"
@@ -2021,6 +2152,11 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     parser.add_argument(
+        "--pause",
+        action="store_true",
+        help="Suspende a captura de audio da aula atual mantendo a nota aberta (status: em-andamento) para retomar com --play.",
+    )
+    parser.add_argument(
         "--stop",
         action="store_true",
         help="Envia SIGINT limpo para encerrar a gravacao em andamento, salvar o ultimo bloco e marcar concluida.",
@@ -2031,6 +2167,9 @@ def parse_args() -> argparse.Namespace:
 def main() -> int:
     llm_router.load_env_file()
     args = parse_args()
+
+    if args.pause:
+        return pause_running_sessions()
 
     if args.stop:
         return stop_running_sessions()
@@ -2055,7 +2194,8 @@ def main() -> int:
             return 1
 
     if args.play is not None:
-        stop_running_sessions(quiet=False)
+        has_explicit_spec = bool((args.play or "").strip())
+        stop_running_sessions(quiet=False, finalize_paused=has_explicit_spec)
         try:
             vault_dir_tmp = detect_obsidian_vault(args.vault)
             curso_p, modulo_p, titulo_p = resolve_play_spec(args.play, vault_dir_tmp)
@@ -2163,6 +2303,7 @@ def main() -> int:
         titulo=args.titulo.strip(),
         block_count=block_count,
         note_path=paths.note_path,
+        paused=False,
     )
     try:
         STATE_DIR.mkdir(parents=True, exist_ok=True)
@@ -2333,6 +2474,27 @@ def main() -> int:
             if recorder.error is not None:
                 raise recorder.error
 
+        paused_shutdown = PAUSE_FLAG_FILE.exists()
+        if paused_shutdown:
+            try:
+                PAUSE_FLAG_FILE.unlink()
+            except OSError:
+                pass
+            if previous_note:
+                update_note_frontmatter_status(paths.note_path, "em-andamento")
+            save_last_session(
+                curso=args.curso.strip(),
+                modulo=args.modulo.strip(),
+                titulo=args.titulo.strip(),
+                block_count=block_count,
+                note_path=paths.note_path,
+                paused=True,
+            )
+            print(f"\nSessao pausada com seguranca (status: em-andamento). {block_count} bloco(s) registrado(s).")
+            print(f"Nota aberta: {paths.note_path}")
+            print(f"Transcricao bruta: {paths.raw_path}")
+            return 0
+
         # Atualiza status final no frontmatter se solicitado
         if previous_note and args.finish_status != "em-andamento":
             final_note = enforce_note_structure(
@@ -2354,6 +2516,7 @@ def main() -> int:
             titulo=args.titulo.strip(),
             block_count=block_count,
             note_path=paths.note_path,
+            paused=False,
         )
 
         print(f"\nSessao finalizada com sucesso. {block_count} bloco(s) registrado(s).")

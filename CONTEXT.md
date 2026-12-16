@@ -29,10 +29,11 @@ Sempre que criarmos ou estruturarmos um site:
 2. **Caixinha de URL (Site no Ar ou Localhost):** o inspetor HTML deve incluir uma caixinha de URL simples e direta para que o usuário informe o endereço a ser carregado (seja um site publicado no ar ou um endereço `localhost` / porta local), **sem forçar URL fixa** quando não houver uma definida.
 3. **Respeito à Estrutura e `Assets/`:** conferir primeiro `Assets/` do projeto antes de começar e salvar o site e o inspetor HTML dentro de `2027/<Nome_do_Projeto>/` (nunca dentro de `IA_automa-o/`).
 
-### Atalhos Permanentes de Aulas no Obsidian (`play` / `encerrar`)
+### Atalhos Permanentes de Aulas no Obsidian (`play` / `pausar` / `encerrar`)
 
-- **`play` / `play <titulo>` / `play <curso> | <modulo> | <titulo>`:** encerra qualquer gravação anterior e inicia em segundo plano `.venv/bin/python -u scripts/anotar_aula.py --play "<args>"` (presets: `BlackHole`, `90s`, `Ollama qwen2.5:7b`, `--finish-status concluida`, mantendo último curso/módulo em `~/.config/anotar_aula/last_session.json` e auto-numerando a próxima aula).
-- **`encerrar`:** roda `.venv/bin/python scripts/anotar_aula.py --stop` (`SIGINT` limpo), aguarda o último bloco fechar e confirma `status: concluida` no Obsidian.
+- **`play` / `play <titulo>` / `play <curso> | <modulo> | <titulo>`:** inicia em segundo plano `.venv/bin/python -u scripts/anotar_aula.py --play "<args>"` (presets: `BlackHole`, `90s`, `Ollama qwen2.5:7b`, `--finish-status concluida`). Se a aula estiver pausada e nenhum título for passado, retoma exatamente de onde parou; caso contrário encerra a gravação anterior, mantém o último curso/módulo em `~/.config/anotar_aula/last_session.json` e auto-numera a próxima aula.
+- **`pausar`:** roda `.venv/bin/python scripts/anotar_aula.py --pause` (suspende a captura de áudio mantendo a nota aberta em `status: em-andamento` para retomar com `play`).
+- **`encerrar`:** roda `.venv/bin/python scripts/anotar_aula.py --stop` (`SIGINT` limpo ou fecha sessão pausada), aguarda o último bloco fechar e confirma `status: concluida` no Obsidian.
 
 ### Regra Estrita de Carregamento de Skills (Economia de Contexto)
 
@@ -71,7 +72,7 @@ IA_automa-o/
 │   ├── diretor-arte-video.md  # Design anti-slop, Motion/Remotion, repertorio multimodal, Blender e ponte Adobe
 │   └── revisor-qualidade.md   # Revisao anti-slop (texto-humano), code review e auditoria visual
 ├── scripts/
-│   ├── anotar_aula.py         # Captura continua (BlackHole), faster-whisper + Ollama/Gemini -> Obsidian (--play / --stop)
+│   ├── anotar_aula.py         # Captura continua (BlackHole), faster-whisper + Ollama/Gemini -> Obsidian (--play / --pause / --stop)
 │   ├── exportar_branding.py   # Exporta HTML standalone + PDF Alta (Playwright) + PDF Low (Ghostscript) com links
 │   ├── llm_router.py          # Cliente GitHub Models (models.inference.ai.azure.com)
 │   ├── narrar_elevenlabs.py   # Gerador de narracao .mp3 via API ElevenLabs (com --dry-run)

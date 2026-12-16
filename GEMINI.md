@@ -6,12 +6,11 @@
 
 ---
 
-## 2. Atalhos Permanentes de Aulas no Obsidian (`play` / `encerrar`)
+## 2. Atalhos Permanentes de Aulas no Obsidian (`play` / `pausar` / `encerrar`)
 
 ### Gatilho `play`
 Sempre que o usuário digitar apenas **`play`** ou **`play <argumentos>`** (ex.: `play <titulo>` ou `play <curso> | <modulo> | <titulo>`):
-1. Encerre imediatamente qualquer gravação pendente de `scripts/anotar_aula.py` (`--stop`).
-2. Inicie imediatamente **em segundo plano** (daemon / background, fora do sandbox no macOS para acessar BlackHole, Ollama e o cofre Obsidian):
+1. Inicie imediatamente **em segundo plano** (daemon / background, fora do sandbox no macOS para acessar BlackHole, Ollama e o cofre Obsidian) **sem rodar `--stop` manualmente antes** (o próprio `--play` já encerra qualquer gravação ativa e preserva o estado de pausa quando chamado sem argumentos):
    ```zsh
    .venv/bin/python -u scripts/anotar_aula.py --play "<argumentos_ou_vazio>"
    ```
@@ -20,8 +19,21 @@ Sempre que o usuário digitar apenas **`play`** ou **`play <argumentos>`** (ex.:
    - `--block-seconds 90`
    - `--llm ollama` com `--llm-model qwen2.5:7b`
    - `--finish-status concluida`
-   - Memória de estado em `~/.config/anotar_aula/last_session.json`: mantém o último `curso`/`modulo` se só o título for passado, retoma a última aula se tiver `0` blocos gravados, ou auto-numera a próxima aula (`01 -> 02 -> 03...`).
-3. Confirme que o log exibiu `Gravando continuamente...` e informe o link clicável da nota no Obsidian para o usuário dar play na aula.
+   - Memória de estado em `~/.config/anotar_aula/last_session.json`:
+     - Se a última aula estiver **pausada** (`paused: true`) e o usuário digitar apenas `play`, **retoma exatamente a mesma aula** de onde parou (continuando blocos e consolidando a mesma nota).
+     - Se a última aula tiver `0` blocos gravados e o usuário digitar apenas `play`, retoma a mesma aula.
+     - Se a última aula já foi concluída (`paused: false`, blocos > 0) e o usuário digitar apenas `play`, auto-numera a próxima aula (`01 -> 02 -> 03...`).
+     - Se passar apenas `<titulo>`, mantém último `curso`/`modulo` e auto-numera se necessário.
+2. Confirme que o log exibiu `Gravando continuamente...` e informe o link clicável da nota no Obsidian para o usuário dar play na aula.
+
+### Gatilho `pausar`
+Sempre que o usuário digitar apenas **`pausar`**:
+1. Execute:
+   ```zsh
+   .venv/bin/python scripts/anotar_aula.py --pause
+   ```
+   (suspende a captura de áudio da aula atual salvando o trecho parcial, **sem** encerrar a nota nem mudar o status para `concluida`; mantém `status: em-andamento` e `paused: true`).
+2. Confirme ao usuário que a captura foi pausada, o arquivo segue aberto em `status: em-andamento` e informe o link da nota para retomar com `play`.
 
 ### Gatilho `encerrar`
 Sempre que o usuário digitar apenas **`encerrar`**:
@@ -29,5 +41,5 @@ Sempre que o usuário digitar apenas **`encerrar`**:
    ```zsh
    .venv/bin/python scripts/anotar_aula.py --stop
    ```
-   (envia `SIGINT` limpo para o processo `anotar_aula.py` em execução, aguarda processar o bloco final e marcar `status: concluida` no Obsidian).
+   (envia `SIGINT` limpo para o processo `anotar_aula.py` em execução ou finaliza uma aula pausada, aguarda processar o bloco final e marca `status: concluida` no Obsidian).
 2. Confirme ao usuário que a gravação foi encerrada, o `status: concluida` foi gravado e informe o link da nota salva no Obsidian.
