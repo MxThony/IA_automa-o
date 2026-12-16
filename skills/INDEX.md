@@ -3,6 +3,8 @@
 > **Regra obrigatória:** leia apenas este índice no início da tarefa. Carregue o `SKILL.md` completo **somente** quando o pedido do usuário tiver relação direta com o gatilho da skill.
 >
 > **Regra fixa de Projetos & Sites:** antes de iniciar qualquer projeto, inspecione primeiro `2027/<Nome_do_Projeto>/Assets/` (incluindo `links.txt`) e salve todos os entregáveis em `2027/<Nome_do_Projeto>/` (nunca em `IA_automa-o/`). Na criação/estruturação de sites, entregue sempre um **HTML inspetor de responsividade multitelas** (mobile/tablet/desktop, padrão N8.LOOMS) com caixinha de URL livre para site no ar ou `localhost`.
+>
+> **Atalhos fixos de Aulas no Obsidian (`GEMINI.md` / `AGENTS.md`):** se o usuário digitar apenas **`play`** (ou `play <titulo>` / `play <curso> | <modulo> | <titulo>`), encerre qualquer gravação anterior e inicie em segundo plano `.venv/bin/python -u scripts/anotar_aula.py --play "<args>"` (`BlackHole`, `90s`, `Ollama qwen2.5:7b`, `concluida`). Se digitar apenas **`encerrar`**, rode `.venv/bin/python scripts/anotar_aula.py --stop` (`SIGINT` limpo) e confirme o salvamento no Obsidian.
 
 | Nome | Gatilho (quando ativar) | Caminho |
 | :--- | :--- | :--- |
