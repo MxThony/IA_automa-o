@@ -52,3 +52,4 @@
 | `edicao-video-terminal` | Ao cortar silêncios/cenas via CLI (`auto-editor --export premiere` + FFmpeg) | [skills/edicao-video-terminal/SKILL.md](./edicao-video-terminal/SKILL.md) |
 | `narracao-elevenlabs` | Ao roteirizar e gerar locuções `.mp3` na ElevenLabs (API REST free tier ou MCP hospedado) | [skills/narracao-elevenlabs/SKILL.md](./narracao-elevenlabs/SKILL.md) |
 | `otimizacao-midia-e-tokens` | Ao comprimir imagens/vídeos pesados (`otimizar_midia.py`) ou reduzir logs com `rtk` | [skills/otimizacao-midia-e-tokens/SKILL.md](./otimizacao-midia-e-tokens/SKILL.md) |
+| `kling-motion-control` | Ao gerar ou revisar vídeos na Kling AI via CLI (`motion_control` / `omni_ref_video`) com padrão de prompt anti-artefato (olhar, referência, tronco/mãos, roupa/cenário) | [skills/kling-motion-control/SKILL.md](./kling-motion-control/SKILL.md) |

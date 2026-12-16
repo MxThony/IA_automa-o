@@ -2206,6 +2206,8 @@ def main() -> int:
         args.modulo = args.modulo or modulo_p
         args.titulo = args.titulo or titulo_p
         args.device = args.device or "BlackHole"
+        if platform.system() == "Darwin" and "blackhole" in args.device.lower():
+            setup_mac_multi_output(primary_output=args.primary_output)
         if args.llm == "auto":
             args.llm = "ollama"
         args.llm_model = args.llm_model or "qwen2.5:7b"
