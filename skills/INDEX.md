@@ -8,12 +8,20 @@
 
 | Nome | Gatilho (quando ativar) | Caminho |
 | :--- | :--- | :--- |
-| `brainstorming` | Antes de qualquer trabalho criativo ou feature nova para refinar requisitos e design | [skills/brainstorming/SKILL.md](./brainstorming/SKILL.md) |
-| `writing-plans` | Quando houver especificação/requisitos prontos e for preciso criar plano em etapas | [skills/writing-plans/SKILL.md](./writing-plans/SKILL.md) |
-| `subagent-driven-development` | Ao executar planos com tarefas independentes delegando para subagentes | [skills/subagent-driven-development/SKILL.md](./subagent-driven-development/SKILL.md) |
-| `systematic-debugging` | Ao investigar bugs, falhas de teste ou comportamento inesperado antes de propor fix | [skills/systematic-debugging/SKILL.md](./systematic-debugging/SKILL.md) |
-| `requesting-code-review` | Ao concluir tarefas ou features importantes antes de merge/commit | [skills/requesting-code-review/SKILL.md](./requesting-code-review/SKILL.md) |
+| `brainstorming` | *(Superpowers — projetos maiores de código, não ajustes rápidos de Photoshop)* Antes de criar features/arquitetura nova de sites, apps ou scripts | [skills/brainstorming/SKILL.md](./brainstorming/SKILL.md) |
+| `writing-plans` | *(Superpowers — projetos maiores de código)* Quando houver spec pronta para quebrar implementação em etapas verificáveis | [skills/writing-plans/SKILL.md](./writing-plans/SKILL.md) |
+| `executing-plans` | *(Superpowers — projetos maiores de código)* Ao executar um plano de implementação inline passo a passo com checkpoints | [skills/executing-plans/SKILL.md](./executing-plans/SKILL.md) |
+| `subagent-driven-development` | *(Superpowers — projetos maiores de código)* Ao executar planos com tarefas independentes delegando para subagentes | [skills/subagent-driven-development/SKILL.md](./subagent-driven-development/SKILL.md) |
+| `dispatching-parallel-agents` | *(Superpowers — projetos maiores de código)* Quando houver 2+ tarefas independentes sem estado compartilhado para rodar em paralelo | [skills/dispatching-parallel-agents/SKILL.md](./dispatching-parallel-agents/SKILL.md) |
+| `test-driven-development` | *(Superpowers — projetos maiores de código)* Ao implementar features ou correções seguindo TDD (escrever teste antes do código) | [skills/test-driven-development/SKILL.md](./test-driven-development/SKILL.md) |
+| `systematic-debugging` | *(Superpowers)* Ao investigar bugs, falhas de teste ou comportamento inesperado antes de propor fix | [skills/systematic-debugging/SKILL.md](./systematic-debugging/SKILL.md) |
+| `verification-before-completion` | *(Superpowers — projetos maiores de código)* Antes de declarar pronto/corrigido ou commitar: rodar verificação real e confirmar evidências | [skills/verification-before-completion/SKILL.md](./verification-before-completion/SKILL.md) |
+| `using-git-worktrees` | *(Superpowers — projetos maiores de código)* Ao iniciar feature que exige branch/worktree isolado do workspace principal | [skills/using-git-worktrees/SKILL.md](./using-git-worktrees/SKILL.md) |
+| `requesting-code-review` | *(Superpowers — projetos maiores de código)* Ao concluir features importantes antes de merge/commit para auditar requisitos | [skills/requesting-code-review/SKILL.md](./requesting-code-review/SKILL.md) |
+| `receiving-code-review` | *(Superpowers — projetos maiores de código)* Ao processar feedback de code review com verificação técnica rigorosa antes de aplicar | [skills/receiving-code-review/SKILL.md](./receiving-code-review/SKILL.md) |
+| `finishing-a-development-branch` | *(Superpowers — projetos maiores de código)* Ao finalizar implementação com testes passando para decidir merge, PR ou limpeza | [skills/finishing-a-development-branch/SKILL.md](./finishing-a-development-branch/SKILL.md) |
 | `anti-ai-design` | Ao criar, criticar, auditar ou polir sites/interfaces UI anti-slop (inclui inspetor HTML multitelas com campo de URL) | [skills/anti-ai-design/SKILL.md](./anti-ai-design/SKILL.md) |
+| `impeccable` | Revisão oficial anti-AI-slop de UI/design (25 comandos: `/impeccable critique`, `/audit`, `/polish`, `/distill`, `/layout`, `/typeset`, `/harden`, `/animate`, etc.) | [skills/impeccable/SKILL.md](./impeccable/SKILL.md) |
 | `design-design-critique` | (`/design-critique`) Ao criticar ou revisar telas, mockups, prints ou links do Figma avaliando usabilidade, hierarquia e consistência | [skills/design-design-critique/SKILL.md](./design-design-critique/SKILL.md) |
 | `design-ux-copy` | (`/ux-copy`) Ao escrever ou revisar microcopy de interface (botões/CTAs, mensagens de erro, empty states, diálogos e onboarding) | [skills/design-ux-copy/SKILL.md](./design-ux-copy/SKILL.md) |
 | `briefing-de-branding` | Ao receber material bruto de cliente novo (transcrição, anotações, formulário, WhatsApp) e estruturar briefing de branding | [skills/briefing-de-branding/SKILL.md](./briefing-de-branding/SKILL.md) |
@@ -34,6 +42,21 @@
 | `html-standalone` | Ao empacotar HTML 100% offline (CSS/JS/SVG/fontes/imagens base64, `exportar_branding.py`, `monolith`, Vite singlefile) | [skills/html-standalone/SKILL.md](./html-standalone/SKILL.md) |
 | `motion-design-profissional` | Ao definir timing, easing, coreografia, micro-interações ou brand motion identity | [skills/motion-design-profissional/SKILL.md](./motion-design-profissional/SKILL.md) |
 | `motion-remotion-video` | Ao dirigir e programar vídeos/motion graphics em React com Remotion (boas práticas + direção) | [skills/motion-remotion-video/SKILL.md](./motion-remotion-video/SKILL.md) |
+| `gsap-core` | *(GSAP)* API base (`gsap.to/from/fromTo`, easing natural, stagger, `gsap.matchMedia()` e `prefers-reduced-motion`) em JS/DOM/SVG | [skills/gsap-core/SKILL.md](./gsap-core/SKILL.md) |
+| `gsap-timeline` | *(GSAP)* Sequenciamento e coreografia com `gsap.timeline()`, position parameter, nesting e controle de playback | [skills/gsap-timeline/SKILL.md](./gsap-timeline/SKILL.md) |
+| `gsap-scrolltrigger` | *(GSAP)* Animações ligadas ao scroll: ScrollTrigger, pinning, scrub e parallax | [skills/gsap-scrolltrigger/SKILL.md](./gsap-scrolltrigger/SKILL.md) |
+| `gsap-plugins` | *(GSAP)* Plugins oficiais (Flip, Draggable, Inertia, Observer, SplitText, ScrollSmoother, Morph/DrawSVG, CustomEase/Wiggle/Bounce) | [skills/gsap-plugins/SKILL.md](./gsap-plugins/SKILL.md) |
+| `gsap-react` | *(GSAP)* Integração GSAP em React/Next.js com `useGSAP`, refs, `gsap.context()` e cleanup | [skills/gsap-react/SKILL.md](./gsap-react/SKILL.md) |
+| `gsap-frameworks` | *(GSAP)* Integração GSAP em Vue, Nuxt, Svelte e frameworks não-React (lifecycle e cleanup) | [skills/gsap-frameworks/SKILL.md](./gsap-frameworks/SKILL.md) |
+| `gsap-performance` | *(GSAP)* Otimização de 60fps: transforms, evitar layout thrashing, `will-change` e batching | [skills/gsap-performance/SKILL.md](./gsap-performance/SKILL.md) |
+| `gsap-utils` | *(GSAP)* Utilitários `gsap.utils` (`clamp`, `mapRange`, `normalize`, `interpolate`, `random`, `snap`, `wrap`, `pipe`) | [skills/gsap-utils/SKILL.md](./gsap-utils/SKILL.md) |
+| `explainer-video` | *(Motion Skills)* Produção de vídeos explicativos/onboarding 30–90s (roteiro → storyboard → cenas → narração/legendas) | [skills/explainer-video/SKILL.md](./explainer-video/SKILL.md) |
+| `chart-animation` | *(Motion Skills)* Gráficos animados, bar chart race, contadores numéricos e vídeos data-driven a partir de CSV/estatísticas | [skills/chart-animation/SKILL.md](./chart-animation/SKILL.md) |
+| `motion-art-direction` | *(Motion Skills)* Direção de arte de motion: linguagem visual, tom, ritmo, hierarquia de movimento e consistência entre cenas | [skills/motion-art-direction/SKILL.md](./motion-art-direction/SKILL.md) |
+| `animation-principles` | *(Motion Skills)* Princípios físicos de animação (curvas de easing, Graph Editor, overshoot/bounce, stagger, beat sync) | [skills/animation-principles/SKILL.md](./animation-principles/SKILL.md) |
+| `logo-animation` | *(Motion Skills)* Animação de logos, intros/stingers, splash screens, draw-on SVG/Lottie e reveal de marca | [skills/logo-animation/SKILL.md](./logo-animation/SKILL.md) |
+| `after-effects` | *(Motion Skills)* Expressões AE (wiggle, loopOut, inertial bounce), rigging, MOGRTs, exportação ProRes/alpha/Lottie, performance e `.jsx` | [skills/after-effects/SKILL.md](./after-effects/SKILL.md) |
+| `remotion-video` | *(Motion Skills)* Vídeos programáticos/data-driven em React com Remotion (`useCurrentFrame`, `interpolate`, `spring`, render CLI) | [skills/remotion-video/SKILL.md](./remotion-video/SKILL.md) |
 | `texto-humano` | Ao escrever ou revisar textos, copy, e-mails ou roteiros (PT-BR/EN) sem slop de IA | [skills/texto-humano/SKILL.md](./texto-humano/SKILL.md) |
 | `python-patterns` | Ao projetar código Python, escolher padrões async, tipagem ou estrutura de módulo | [skills/python-patterns/SKILL.md](./python-patterns/SKILL.md) |
 | `bash-defensive-patterns` | Ao criar scripts Shell/Bash seguros e automações defensivas no terminal | [skills/bash-defensive-patterns/SKILL.md](./bash-defensive-patterns/SKILL.md) |
@@ -41,6 +64,9 @@
 | `architecture` | Ao tomar decisões arquiteturais, avaliar trade-offs ou documentar ADRs | [skills/architecture/SKILL.md](./architecture/SKILL.md) |
 | `context-optimization` | Quando a janela de contexto estiver cheia ou for preciso compactar/otimizar prompts | [skills/context-optimization/SKILL.md](./context-optimization/SKILL.md) |
 | `adobe-premiere-mcp` | Ao configurar o bridge CEP ou operar timelines/efeitos no Adobe Premiere Pro via MCP | [skills/adobe-premiere-mcp/SKILL.md](./adobe-premiere-mcp/SKILL.md) |
+| `adobe-producao-publicitaria` | Produção publicitária e desdobramentos em lote no Photoshop 2027 e Illustrator no macOS (MCP + JSX, 150 ppcm, pranchetas, pastas coloridas, guias 3×3 90 px, Place Embedded) | [skills/adobe-producao-publicitaria/SKILL.md](./adobe-producao-publicitaria/SKILL.md) |
+| `photoshop-social-feed-story-carrossel` | Execução visual no Photoshop 2027 de pares obrigatórios `feed-N`/`story-N` e carrosséis contínuos (`carrossel-N-slide`) | [skills/photoshop-social-feed-story-carrossel/SKILL.md](./photoshop-social-feed-story-carrossel/SKILL.md) |
+| `unlimited-svg-mlx` | Vetorização local de raster para SVG editável em camadas no Apple Silicon (MLX) pronto para Objeto Inteligente no Photoshop/Illustrator | [skills/unlimited-svg-mlx/SKILL.md](./unlimited-svg-mlx/SKILL.md) |
 | `after-effects-mcp` | Ao configurar o bridge `.jsx` ou automatizar composições/camadas no After Effects via MCP | [skills/after-effects-mcp/SKILL.md](./after-effects-mcp/SKILL.md) |
 | `blender-mcp` | Ao instalar `uvx mcp-for-blender` ou criar/inspecionar cenas 3D no Blender via MCP | [skills/blender-mcp/SKILL.md](./blender-mcp/SKILL.md) |
 | `repertorio-multimodal` | Ao analisar vídeos em `repertorio/videos/` (Gemini + PySceneDetect) e salvar em `repertorio/analises/` | [skills/repertorio-multimodal/SKILL.md](./repertorio-multimodal/SKILL.md) |

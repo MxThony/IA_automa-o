@@ -23,7 +23,10 @@ Exemplos:
 from __future__ import annotations
 
 import argparse
+import array
+from collections import deque
 import datetime as dt
+import importlib.util
 import json
 import math
 import os
@@ -66,6 +69,11 @@ DEFAULT_LOG_FILE = STATE_DIR / "last_run.log"
 MIN_BLOCK_SECONDS = 60
 MAX_BLOCK_SECONDS = 120
 DEFAULT_BLOCK_SECONDS = 90
+DEFAULT_SILENCE_END_SECONDS = 45
+DEFAULT_SILENCE_THRESHOLD_DB = -45.0
+DEFAULT_SPEECH_START_SECONDS = 3.0
+AUTO_FRAME_SECONDS = 0.5
+AUTO_BRIDGE_SILENCE_SECONDS = 1.5
 SAMPLE_RATE = 16000
 CHANNELS = 1
 MAX_FULL_TRANSCRIPT_CHARS = 22000
@@ -1704,6 +1712,685 @@ def format_elapsed(seconds: int) -> str:
     return f"{hours:02d}:{minutes:02d}:{secs:02d}"
 
 
+def measure_pcm16_rms_db(pcm_bytes: bytes) -> float:
+    """Calcula RMS em dBFS de um buffer PCM 16-bit signed mono com custo minimo de CPU."""
+    usable = len(pcm_bytes) - (len(pcm_bytes) % 2)
+    if usable < 4:
+        return -96.0
+    try:
+        import numpy as np
+
+        arr = np.frombuffer(pcm_bytes[:usable], dtype="<i2")
+        if arr.size == 0:
+            return -96.0
+        sub = arr[::4].astype(np.float64)
+        rms = float(np.sqrt(np.mean(sub * sub)))
+    except Exception:
+        samples = array.array("h")
+        samples.frombytes(pcm_bytes[:usable])
+        if sys.byteorder == "big":
+            samples.byteswap()
+        sub_samples = samples[::4]
+        if not sub_samples:
+            return -96.0
+        rms = math.sqrt(sum(s * s for s in sub_samples) / len(sub_samples))
+    if rms <= 0.0:
+        return -96.0
+    return 20.0 * math.log10(rms / 32768.0)
+
+
+def write_pcm16_wav(wav_path: Path, pcm_bytes: bytes) -> Path:
+    with wave.open(str(wav_path), "wb") as wf:
+        wf.setnchannels(CHANNELS)
+        wf.setsampwidth(2)
+        wf.setframerate(SAMPLE_RATE)
+        wf.writeframes(pcm_bytes)
+    return wav_path
+
+
+class LivePCMReader:
+    """Le frames PCM 16kHz mono continuos em baixo consumo de CPU (ffmpeg ou sounddevice)."""
+
+    def __init__(
+        self,
+        device: AudioDevice,
+        backend: str,
+        frame_seconds: float,
+        stop_event: threading.Event,
+    ) -> None:
+        self.device = device
+        self.backend = backend
+        self.frame_seconds = frame_seconds
+        self.frame_bytes = int(SAMPLE_RATE * CHANNELS * 2 * frame_seconds)
+        self.stop_event = stop_event
+        self._proc: Optional[subprocess.Popen[bytes]] = None
+        self._sd_stream: Any = None
+        self._sd_queue: "queue.Queue[bytes]" = queue.Queue()
+        self._sd_buf = bytearray()
+
+    def _build_ffmpeg_cmd(self) -> list[str]:
+        system = platform.system()
+        if system == "Darwin":
+            input_args = ["-f", "avfoundation", "-i", f":{self.device.index}"]
+        elif system == "Windows":
+            input_args = ["-f", "dshow", "-i", f"audio={self.device.index}"]
+        else:
+            input_args = ["-f", "pulse", "-i", self.device.index]
+        return [
+            "ffmpeg",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-nostats",
+            *input_args,
+            "-ac",
+            str(CHANNELS),
+            "-ar",
+            str(SAMPLE_RATE),
+            "-c:a",
+            "pcm_s16le",
+            "-f",
+            "s16le",
+            "pipe:1",
+        ]
+
+    def start(self) -> None:
+        if self.backend == "ffmpeg":
+            self._proc = subprocess.Popen(
+                self._build_ffmpeg_cmd(),
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            return
+
+        import sounddevice as sd
+
+        def callback(indata: Any, frames: int, time_info: Any, status: Any) -> None:
+            if status:
+                print(f"[audio] aviso: {status}", file=sys.stderr)
+            self._sd_queue.put(bytes(indata))
+
+        self._sd_stream = sd.RawInputStream(
+            samplerate=SAMPLE_RATE,
+            channels=CHANNELS,
+            dtype="int16",
+            device=int(self.device.index),
+            callback=callback,
+        )
+        self._sd_stream.start()
+
+    def read_frame(self) -> Optional[bytes]:
+        if self.stop_event.is_set():
+            return None
+
+        if self.backend == "ffmpeg":
+            assert self._proc is not None and self._proc.stdout is not None
+            buf = bytearray()
+            while len(buf) < self.frame_bytes and not self.stop_event.is_set():
+                chunk = self._proc.stdout.read(self.frame_bytes - len(buf))
+                if not chunk:
+                    if not self.stop_event.is_set():
+                        err = ""
+                        if self._proc.stderr:
+                            err = self._proc.stderr.read().decode("utf-8", errors="replace").strip()
+                        raise RuntimeError(
+                            f"ffmpeg encerrou durante monitoramento automatico: {err or 'EOF inesperado'}"
+                        )
+                    return None
+                buf.extend(chunk)
+            return bytes(buf) if len(buf) == self.frame_bytes else None
+
+        while len(self._sd_buf) < self.frame_bytes and not self.stop_event.is_set():
+            try:
+                data = self._sd_queue.get(timeout=0.5)
+                self._sd_buf.extend(data)
+            except queue.Empty:
+                continue
+        if len(self._sd_buf) < self.frame_bytes:
+            return None
+        frame = bytes(self._sd_buf[: self.frame_bytes])
+        del self._sd_buf[: self.frame_bytes]
+        return frame
+
+    def stop(self) -> None:
+        if self._proc is not None and self._proc.poll() is None:
+            try:
+                if self._proc.stdin:
+                    self._proc.stdin.write(b"q\n")
+                    self._proc.stdin.flush()
+                self._proc.wait(timeout=3)
+            except Exception:
+                try:
+                    self._proc.terminate()
+                    self._proc.wait(timeout=2)
+                except Exception:
+                    try:
+                        self._proc.kill()
+                    except Exception:
+                        pass
+        if self._sd_stream is not None:
+            try:
+                self._sd_stream.stop()
+                self._sd_stream.close()
+            except Exception:
+                pass
+            self._sd_stream = None
+
+
+@dataclass
+class AutoLessonSession:
+    curso: str
+    modulo: str
+    titulo: str
+    aula_label: str
+    date_str: str
+    paths: LessonPaths
+    block_count: int
+    accumulated_transcript: str
+    previous_note: Optional[str]
+    prev_state_snapshot: dict[str, Any]
+
+
+def resolve_auto_course_module(auto_spec: str) -> tuple[str, str]:
+    """Resolve curso e modulo para --auto a partir de argumento opcional ou ultima sessao."""
+    state = load_last_session()
+    last_curso = str(state.get("curso") or "Curso Geral").strip()
+    last_modulo = str(state.get("modulo") or "").strip()
+    spec = (auto_spec or "").strip()
+    if not spec:
+        return last_curso, last_modulo
+    parts = [p.strip() for p in spec.split("|")]
+    if len(parts) >= 2:
+        return (parts[0] or last_curso), parts[1]
+    curso = parts[0] or last_curso
+    modulo = last_modulo if curso == last_curso else ""
+    return curso, modulo
+
+
+def run_auto_mode(args: argparse.Namespace) -> int:
+    """Monitora BlackHole em standby e inicia/encerra aulas automaticamente por deteccao de audio."""
+    stop_running_sessions(quiet=False, finalize_paused=False)
+
+    curso_auto, modulo_auto = resolve_auto_course_module(args.auto or "")
+    curso = (args.curso or curso_auto).strip()
+    modulo = (args.modulo if args.modulo else modulo_auto).strip()
+
+    if not args.allow_custom_block and not (
+        MIN_BLOCK_SECONDS <= args.block_seconds <= MAX_BLOCK_SECONDS
+    ):
+        print(
+            f"Erro: --block-seconds deve estar entre {MIN_BLOCK_SECONDS} e {MAX_BLOCK_SECONDS} segundos "
+            "(ou passe --allow-custom-block para testes).",
+            file=sys.stderr,
+        )
+        return 1
+
+    if importlib.util.find_spec("faster_whisper") is None:
+        print(
+            "Erro: faster-whisper nao instalado no ambiente atual. "
+            "Instale com: .venv/bin/pip install faster-whisper",
+            file=sys.stderr,
+        )
+        return 1
+
+    args.device = args.device or "BlackHole"
+    if platform.system() == "Darwin" and "blackhole" in args.device.lower():
+        setup_mac_multi_output(primary_output=args.primary_output)
+    if args.llm == "auto":
+        args.llm = "ollama"
+        args.llm_model = args.llm_model or "qwen2.5:7b"
+    args.finish_status = "concluida"
+
+    try:
+        vault_dir = detect_obsidian_vault(args.vault)
+        courses_dir = find_child_normalized(vault_dir, COURSES_DIR_NAME)
+        courses_dir.mkdir(parents=True, exist_ok=True)
+        template_path = find_child_normalized(courses_dir, TEMPLATE_FILE_NAME)
+        template_text = load_template_text(template_path)
+    except Exception as exc:
+        print(f"Erro ao configurar caminhos no Obsidian: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        structurer = NoteStructurer(
+            provider=args.llm,
+            llm_model=args.llm_model,
+            ollama_url=args.ollama_url,
+            template_text=template_text,
+        )
+    except Exception as exc:
+        print(f"Erro ao configurar LLM: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        backend = choose_audio_backend(args.backend)
+        devices = list_audio_devices(backend)
+        selected_device = resolve_device(devices, args.device)
+    except Exception as exc:
+        print(f"Erro ao selecionar dispositivo de audio: {exc}", file=sys.stderr)
+        return 1
+
+    transcriber = LocalTranscriber(
+        requested_model=args.whisper_model,
+        language=args.language,
+        beam_size=args.beam_size,
+    )
+
+    try:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        PID_FILE.write_text(str(os.getpid()), encoding="utf-8")
+    except OSError:
+        pass
+
+    silence_end = max(5.0, float(args.silence_end))
+    threshold_db = float(args.silence_threshold_db)
+    speech_trigger = max(1.0, float(args.speech_start_seconds))
+    frame_sec = AUTO_FRAME_SECONDS
+    bytes_per_sec = SAMPLE_RATE * CHANNELS * 2
+    target_block_bytes = args.block_seconds * bytes_per_sec
+    min_chunk_bytes = int(2.0 * bytes_per_sec)
+
+    print("\n=== Modo Automatico de Anotacao de Aulas ===")
+    print(f"Curso atual:    {curso}")
+    if modulo:
+        print(f"Modulo atual:   {modulo}")
+    print(f"Cofre Obsidian: {vault_dir}")
+    print(f"Dispositivo:    [{selected_device.index}] {selected_device.name} ({backend})")
+    print(f"LLM:            {structurer.provider}" + (f" ({structurer.model})" if structurer.model else ""))
+    print(f"Bloco de audio: {args.block_seconds}s")
+    print(
+        f"Deteccao:       fala >= {speech_trigger:.1f}s (limiar {threshold_db:.1f} dBFS) | "
+        f"fim apos silencio >= {silence_end:.0f}s"
+    )
+    print(
+        f"Standby ativo: monitorando [{selected_device.index}] {selected_device.name}. "
+        "De play na aula quando quiser (Ctrl+C ou 'encerrar' para sair).\n"
+    )
+
+    temp_dir = Path(tempfile.mkdtemp(prefix="anotar_aula_auto_"))
+    work_queue: "queue.Queue[tuple[str, Optional[AutoLessonSession], Any]]" = queue.Queue()
+    stop_event = threading.Event()
+    reader = LivePCMReader(
+        device=selected_device,
+        backend=backend,
+        frame_seconds=frame_sec,
+        stop_event=stop_event,
+    )
+    ctrl_c_hits = 0
+
+    def handle_signal(signum: int, frame: Any) -> None:
+        nonlocal ctrl_c_hits
+        ctrl_c_hits += 1
+        if ctrl_c_hits == 1:
+            print(
+                "\n[auto] Encerrando modo automatico e finalizando pendentes... "
+                "(Ctrl+C novamente para abortar imediato)",
+                file=sys.stderr,
+            )
+            stop_event.set()
+            reader.stop()
+        else:
+            print("\n[auto] Interrupcao forcada.", file=sys.stderr)
+            raise KeyboardInterrupt
+
+    signal.signal(signal.SIGINT, handle_signal)
+    signal.signal(signal.SIGTERM, handle_signal)
+
+    def worker_loop() -> None:
+        nonlocal last_created_titulo
+        while True:
+            kind, session, payload = work_queue.get()
+            if kind == "shutdown":
+                break
+            if kind == "chunk":
+                assert session is not None
+                wav_path: Path = payload
+                try:
+                    start_sec = session.block_count * args.block_seconds
+                    end_sec = start_sec + args.block_seconds
+                    start_label = format_elapsed(start_sec)
+                    end_label = format_elapsed(end_sec)
+                    print(
+                        f"[auto][{session.titulo} | bloco {session.block_count + 1:02d}] "
+                        f"Transcrevendo ({start_label} - {end_label})..."
+                    )
+                    t0 = time.monotonic()
+                    block_text = transcriber.transcribe_chunk(wav_path)
+                    elapsed_stt = time.monotonic() - t0
+                    if not block_text:
+                        print(
+                            f"[auto][{session.titulo}] Silencio ou audio sem fala ({elapsed_stt:.1f}s). Pulando."
+                        )
+                        continue
+
+                    session.block_count += 1
+                    append_raw_transcript(
+                        raw_path=session.paths.raw_path,
+                        curso=session.curso,
+                        titulo=session.titulo,
+                        date_str=session.date_str,
+                        block_index=session.block_count,
+                        start_label=start_label,
+                        end_label=end_label,
+                        text=block_text,
+                    )
+                    snippet = f"[Bloco {session.block_count:02d} | {start_label}-{end_label}] {block_text}"
+                    session.accumulated_transcript = (
+                        f"{session.accumulated_transcript}\n\n{snippet}".strip()
+                        if session.accumulated_transcript
+                        else snippet
+                    )
+                    print(
+                        f"[auto][{session.titulo} | bloco {session.block_count:02d}] "
+                        f"Transcrito em {elapsed_stt:.1f}s ({len(block_text)} chars). Atualizando nota..."
+                    )
+                    try:
+                        t1 = time.monotonic()
+                        updated_note = structurer.generate_note(
+                            curso=session.curso,
+                            modulo=session.modulo,
+                            aula=session.aula_label,
+                            titulo=session.titulo,
+                            date_str=session.date_str,
+                            status="em-andamento",
+                            raw_wikilink=session.paths.raw_wikilink,
+                            block_count=session.block_count,
+                            accumulated_transcript=session.accumulated_transcript,
+                            latest_block_text=block_text,
+                            previous_note=session.previous_note,
+                        )
+                        atomic_write_text(session.paths.note_path, updated_note)
+                        session.previous_note = updated_note
+                        save_last_session(
+                            curso=session.curso,
+                            modulo=session.modulo,
+                            titulo=session.titulo,
+                            block_count=session.block_count,
+                            note_path=session.paths.note_path,
+                            paused=False,
+                        )
+                        print(
+                            f"[auto][{session.titulo} | bloco {session.block_count:02d}] "
+                            f"Nota atualizada em {time.monotonic() - t1:.1f}s -> {session.paths.note_path.name}"
+                        )
+                    except Exception as llm_exc:
+                        print(
+                            f"[auto][{session.titulo} | bloco {session.block_count:02d}] "
+                            f"Aviso: falha ao estruturar via LLM ({llm_exc}). Transcricao bruta preservada.",
+                            file=sys.stderr,
+                        )
+                except Exception as exc:
+                    print(f"[auto] Erro ao processar bloco de audio: {exc}", file=sys.stderr)
+                finally:
+                    try:
+                        if wav_path.exists():
+                            wav_path.unlink()
+                    except OSError:
+                        pass
+            elif kind == "finish":
+                assert session is not None
+                is_paused = bool(payload)
+                if session.block_count == 0:
+                    try:
+                        if session.paths.note_path.is_file():
+                            session.paths.note_path.unlink()
+                    except OSError:
+                        pass
+                    if session.prev_state_snapshot:
+                        try:
+                            STATE_FILE.write_text(
+                                json.dumps(session.prev_state_snapshot, ensure_ascii=False, indent=2) + "\n",
+                                encoding="utf-8",
+                            )
+                        except OSError:
+                            pass
+                    if last_created_titulo == session.titulo:
+                        last_created_titulo = ""
+                    print(
+                        f"[auto] Nenhuma fala transcrita em '{session.titulo}'; "
+                        "rascunho vazio removido. Voltando para standby."
+                    )
+                    continue
+
+                if is_paused:
+                    update_note_frontmatter_status(session.paths.note_path, "em-andamento")
+                    save_last_session(
+                        curso=session.curso,
+                        modulo=session.modulo,
+                        titulo=session.titulo,
+                        block_count=session.block_count,
+                        note_path=session.paths.note_path,
+                        paused=True,
+                    )
+                    print(
+                        f"[auto] Aula '{session.titulo}' pausada ({session.block_count} bloco(s), status: em-andamento)."
+                    )
+                    print(f"[auto] Nota aberta: {session.paths.note_path}")
+                else:
+                    if session.previous_note:
+                        final_note = enforce_note_structure(
+                            session.previous_note,
+                            curso=session.curso,
+                            modulo=session.modulo,
+                            aula=session.aula_label,
+                            titulo=session.titulo,
+                            date_str=session.date_str,
+                            status="concluida",
+                            raw_wikilink=session.paths.raw_wikilink,
+                            block_count=session.block_count,
+                        )
+                        atomic_write_text(session.paths.note_path, final_note)
+                    else:
+                        update_note_frontmatter_status(session.paths.note_path, "concluida")
+                    save_last_session(
+                        curso=session.curso,
+                        modulo=session.modulo,
+                        titulo=session.titulo,
+                        block_count=session.block_count,
+                        note_path=session.paths.note_path,
+                        paused=False,
+                    )
+                    print(
+                        f"[auto] Aula '{session.titulo}' encerrada com sucesso "
+                        f"({session.block_count} bloco(s), status: concluida)."
+                    )
+                    print(f"[auto] Nota Obsidian: {session.paths.note_path}")
+                    if not stop_event.is_set():
+                        print("[auto] Standby ativo: aguardando proximo video...\n")
+
+    worker = threading.Thread(target=worker_loop, daemon=True)
+    worker.start()
+
+    chunk_counter = 0
+    state = "STANDBY"
+    pre_roll: "deque[bytes]" = deque(maxlen=2)
+    trigger_buffer = bytearray()
+    active_streak = 0.0
+    quiet_gap = 0.0
+
+    current_session: Optional[AutoLessonSession] = None
+    lesson_buffer = bytearray()
+    active_bytes_in_buffer = 0
+    silence_streak = 0.0
+    pause_logged = False
+    last_created_titulo = ""
+
+    def start_new_lesson(initial_pcm: bytes) -> AutoLessonSession:
+        nonlocal last_created_titulo
+        prev_snapshot = load_last_session()
+        prev_title = last_created_titulo
+        if not prev_title and str(prev_snapshot.get("curso") or "").strip() == curso:
+            prev_title = str(prev_snapshot.get("titulo") or "").strip()
+        nxt = next_lesson_number(vault_dir, curso, prev_title)
+        titulo = f"{nxt:02d} - Aula {nxt:02d}"
+        last_created_titulo = titulo
+        paths = resolve_lesson_paths(vault_dir, curso, titulo)
+        paths.course_dir.mkdir(parents=True, exist_ok=True)
+        paths.raw_dir.mkdir(parents=True, exist_ok=True)
+        date_str = dt.date.today().isoformat()
+        initial_note = render_skeleton_note(
+            curso=curso,
+            modulo=modulo,
+            aula=titulo,
+            titulo=titulo,
+            date_str=date_str,
+            status="em-andamento",
+            raw_wikilink=paths.raw_wikilink,
+            block_count=0,
+        )
+        atomic_write_text(paths.note_path, initial_note)
+        save_last_session(
+            curso=curso,
+            modulo=modulo,
+            titulo=titulo,
+            block_count=0,
+            note_path=paths.note_path,
+            paused=False,
+        )
+        print(f"[auto] Fala continua detectada (>= {speech_trigger:.1f}s). Iniciando nova aula: {titulo}")
+        print(f"[auto] Nota Obsidian: {paths.note_path}")
+        return AutoLessonSession(
+            curso=curso,
+            modulo=modulo,
+            titulo=titulo,
+            aula_label=titulo,
+            date_str=date_str,
+            paths=paths,
+            block_count=0,
+            accumulated_transcript="",
+            previous_note=initial_note,
+            prev_state_snapshot=prev_snapshot,
+        )
+
+    def flush_buffer_to_worker(session: AutoLessonSession) -> None:
+        nonlocal chunk_counter, active_bytes_in_buffer
+        if active_bytes_in_buffer < min_chunk_bytes or len(lesson_buffer) < min_chunk_bytes:
+            lesson_buffer.clear()
+            active_bytes_in_buffer = 0
+            return
+        chunk_counter += 1
+        wav_path = temp_dir / f"auto_chunk_{chunk_counter:05d}.wav"
+        write_pcm16_wav(wav_path, bytes(lesson_buffer))
+        lesson_buffer.clear()
+        active_bytes_in_buffer = 0
+        work_queue.put(("chunk", session, wav_path))
+
+    try:
+        reader.start()
+        while not stop_event.is_set():
+            frame = reader.read_frame()
+            if frame is None:
+                break
+            rms_db = measure_pcm16_rms_db(frame)
+            is_active = rms_db >= threshold_db
+
+            if state == "STANDBY":
+                if is_active:
+                    if active_streak == 0.0:
+                        trigger_buffer.clear()
+                        for prev_f in pre_roll:
+                            trigger_buffer.extend(prev_f)
+                    trigger_buffer.extend(frame)
+                    active_streak += frame_sec
+                    quiet_gap = 0.0
+
+                    if active_streak >= speech_trigger:
+                        current_session = start_new_lesson(bytes(trigger_buffer))
+                        lesson_buffer = bytearray(trigger_buffer)
+                        active_bytes_in_buffer = len(trigger_buffer)
+                        trigger_buffer.clear()
+                        pre_roll.clear()
+                        active_streak = 0.0
+                        quiet_gap = 0.0
+                        silence_streak = 0.0
+                        pause_logged = False
+                        state = "RECORDING"
+                else:
+                    if active_streak > 0.0:
+                        quiet_gap += frame_sec
+                        if quiet_gap <= 1.0:
+                            trigger_buffer.extend(frame)
+                        else:
+                            active_streak = 0.0
+                            quiet_gap = 0.0
+                            trigger_buffer.clear()
+                    pre_roll.append(frame)
+            else:
+                assert current_session is not None
+                if is_active:
+                    if pause_logged:
+                        print(
+                            f"[auto] Audio retomado apos pausa curta ({silence_streak:.0f}s). "
+                            f"Continuando '{current_session.titulo}'."
+                        )
+                        pause_logged = False
+                    silence_streak = 0.0
+                    lesson_buffer.extend(frame)
+                    active_bytes_in_buffer += len(frame)
+                else:
+                    silence_streak += frame_sec
+                    if silence_streak <= AUTO_BRIDGE_SILENCE_SECONDS:
+                        lesson_buffer.extend(frame)
+                    elif not pause_logged and silence_streak >= min(10.0, silence_end / 2.0):
+                        print(
+                            f"[auto] Pausa detectada ({int(silence_streak)}s/{int(silence_end)}s). "
+                            "Mantendo aula aberta sem transcrever silencio..."
+                        )
+                        pause_logged = True
+
+                if len(lesson_buffer) >= target_block_bytes and active_bytes_in_buffer >= min_chunk_bytes:
+                    flush_buffer_to_worker(current_session)
+
+                if silence_streak >= silence_end:
+                    print(
+                        f"[auto] Silencio atingiu {int(silence_end)}s. "
+                        f"Encerrando '{current_session.titulo}' e processando bloco final..."
+                    )
+                    flush_buffer_to_worker(current_session)
+                    work_queue.put(("finish", current_session, False))
+                    current_session = None
+                    silence_streak = 0.0
+                    pause_logged = False
+                    pre_roll.clear()
+                    trigger_buffer.clear()
+                    active_streak = 0.0
+                    quiet_gap = 0.0
+                    state = "STANDBY"
+
+        paused_shutdown = PAUSE_FLAG_FILE.exists()
+        if paused_shutdown:
+            try:
+                PAUSE_FLAG_FILE.unlink()
+            except OSError:
+                pass
+        if current_session is not None:
+            flush_buffer_to_worker(current_session)
+            work_queue.put(("finish", current_session, paused_shutdown))
+            current_session = None
+        work_queue.put(("shutdown", None, None))
+        worker.join()
+        print("[auto] Modo automatico encerrado com seguranca.")
+        return 0
+    except KeyboardInterrupt:
+        print("\n[auto] Interrompido pelo usuario.", file=sys.stderr)
+        return 130
+    except Exception as exc:
+        print(f"[auto] Erro durante modo automatico: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        stop_event.set()
+        reader.stop()
+        work_queue.put(("shutdown", None, None))
+        worker.join(timeout=15)
+        shutil.rmtree(temp_dir, ignore_errors=True)
+        try:
+            if PID_FILE.is_file() and PID_FILE.read_text(encoding="utf-8").strip() == str(os.getpid()):
+                PID_FILE.unlink()
+        except OSError:
+            pass
+
+
 SWIFT_MULTI_OUTPUT_SCRIPT = r'''
 import Foundation
 import CoreAudio
@@ -2142,6 +2829,35 @@ def parse_args() -> argparse.Namespace:
         help="Faz um teste de captura de 3 segundos e mede o nivel de sinal (dBFS) no dispositivo.",
     )
     parser.add_argument(
+        "--auto",
+        nargs="?",
+        const="",
+        default=None,
+        help=(
+            "Modo automatico em standby no BlackHole 2ch: detecta fala continua (>= 3s), "
+            "cria aulas numeradas e encerra apos silencio prolongado. "
+            "Aceita opcionalmente '<curso>' ou '<curso> | <modulo>'."
+        ),
+    )
+    parser.add_argument(
+        "--silence-end",
+        type=float,
+        default=DEFAULT_SILENCE_END_SECONDS,
+        help=f"Segundos de silencio para encerrar a aula no modo --auto (padrao: {DEFAULT_SILENCE_END_SECONDS}s).",
+    )
+    parser.add_argument(
+        "--silence-threshold-db",
+        type=float,
+        default=DEFAULT_SILENCE_THRESHOLD_DB,
+        help=f"Limiar RMS em dBFS para detectar fala no modo --auto (padrao: {DEFAULT_SILENCE_THRESHOLD_DB} dBFS).",
+    )
+    parser.add_argument(
+        "--speech-start-seconds",
+        type=float,
+        default=DEFAULT_SPEECH_START_SECONDS,
+        help=f"Segundos de audio continuo acima do limiar para iniciar aula no --auto (padrao: {DEFAULT_SPEECH_START_SECONDS}s).",
+    )
+    parser.add_argument(
         "--play",
         nargs="?",
         const="",
@@ -2192,6 +2908,9 @@ def main() -> int:
         except Exception as exc:
             print(f"Erro ao listar dispositivos: {exc}", file=sys.stderr)
             return 1
+
+    if args.auto is not None:
+        return run_auto_mode(args)
 
     if args.play is not None:
         has_explicit_spec = bool((args.play or "").strip())

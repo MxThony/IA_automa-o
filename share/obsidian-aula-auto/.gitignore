@@ -1,0 +1,22 @@
+# macOS
+.DS_Store
+._*
+
+# Configuracao local e segredos
+.env
+.env.*
+!.env.example
+config.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Logs e arquivos temporarios de audio
+*.log
+*.wav
+*.mp3
+*.m4a
+.tmp/

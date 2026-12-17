@@ -22,3 +22,8 @@ Este arquivo espelha [`GEMINI.md`](./GEMINI.md) para compatibilidade com múltip
 - **`encerrar`**:
   1. Execute `.venv/bin/python scripts/anotar_aula.py --stop` (envia `SIGINT` limpo ou fecha uma sessão pausada, aguarda o último bloco e marca `status: concluida`).
   2. Confirme o salvamento e informe o link da nota final no Obsidian.
+
+## 3. Política Free-First & Proteção de Créditos (Google Flow / Kling / Magnific)
+- O MCP `flow` roda com `FLOW_MCP_DEFAULT_MAX_CREDITS=0` (*quote-only* / *dry-run* para vídeos pagos; imagens **Nano Banana 3** custam `0` créditos).
+- Ordem obrigatória: (1) gerar frames/rascunhos/imagens gratuitas primeiro (Nano Banana 3 / cota diária), (2) testar gratuito no Wan 2.2 quando aplicável, (3) só gastar créditos de vídeo no Flow (Veo/Omni), Kling ou Magnific após cotação e aprovação explícita do usuário.
+- Nunca pedir senha nem tentar logar pelo usuário; para login no Flow, apenas abrir o Chrome dedicado (`npm --prefix /Users/macbookpro/mcp-servers/flow-mcp run login`) e avisar o usuário.

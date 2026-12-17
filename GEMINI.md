@@ -43,3 +43,13 @@ Sempre que o usuário digitar apenas **`encerrar`**:
    ```
    (envia `SIGINT` limpo para o processo `anotar_aula.py` em execução ou finaliza uma aula pausada, aguarda processar o bloco final e marca `status: concluida` no Obsidian).
 2. Confirme ao usuário que a gravação foi encerrada, o `status: concluida` foi gravado e informe o link da nota salva no Obsidian.
+
+---
+
+## 3. Política Free-First & Proteção de Créditos (Google Flow / Kling / Magnific)
+- **Proteção padrão no MCP `flow` (`~/.gemini/config/mcp_config.json`)**: `FLOW_MCP_DEFAULT_MAX_CREDITS=0` (modo *quote-only* / *dry-run* para qualquer geração ou extensão paga de vídeo; imagens com **Nano Banana 3** custam `0` créditos e passam normalmente).
+- **Ordem obrigatória Free-First**:
+  1. Gerar primeiro frames, rascunhos, personagens e imagens gratuitas (**Nano Banana 3** / cota diária no Google Flow).
+  2. Quando aplicável para testes de movimento/vídeo sem custo, testar primeiro gratuitamente no **Wan 2.2**.
+  3. **Nunca** gastar créditos pagos de vídeo no **Google Flow (Veo / Omni)**, **Kling** ou **Magnific** sem apresentar antes a cotação de créditos e receber aprovação explícita do usuário (passando `max_credits` explícito apenas após aprovação).
+- **Login manual**: nunca peça senhas nem tente efetuar login pelo usuário; para autenticar o Google Flow, apenas abra o Chrome dedicado (`npm --prefix /Users/macbookpro/mcp-servers/flow-mcp run login`) e avise o usuário.

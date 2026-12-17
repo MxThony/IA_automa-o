@@ -1,0 +1,16 @@
+{
+  "vault_path": "~/Documents/MeuCofreObsidian",
+  "courses_dir": "Cursos & Anotacoes",
+  "template_name": "Template - Aula.md",
+  "llm_provider": "ollama",
+  "llm_model": "qwen2.5:7b",
+  "ollama_url": "http://localhost:11434",
+  "audio_device": "BlackHole",
+  "primary_output": "",
+  "block_seconds": 90,
+  "silence_end_seconds": 45,
+  "silence_threshold_db": -45.0,
+  "speech_start_seconds": 3.0,
+  "whisper_model": "auto",
+  "language": "pt"
+}

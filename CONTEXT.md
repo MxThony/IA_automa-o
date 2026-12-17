@@ -35,6 +35,17 @@ Sempre que criarmos ou estruturarmos um site:
 - **`pausar`:** roda `.venv/bin/python scripts/anotar_aula.py --pause` (suspende a captura de áudio mantendo a nota aberta em `status: em-andamento` para retomar com `play`).
 - **`encerrar`:** roda `.venv/bin/python scripts/anotar_aula.py --stop` (`SIGINT` limpo ou fecha sessão pausada), aguarda o último bloco fechar e confirma `status: concluida` no Obsidian.
 
+### Produção Publicitária no macOS (Adobe + Vetorização Local)
+
+- **Skills indexadas em `skills/INDEX.md`:** `adobe-producao-publicitaria` (mestre), `photoshop-social-feed-story-carrossel` e `unlimited-svg-mlx`.
+- **MCPs configurados (`~/.gemini/config/mcp_config.json`):**
+  - `photoshop`: `~/mcp-servers/photoshop-mcp-imt` (Photoshop 2027 PT-BR — remoção de fundo, upscale, Generative Expand/Fill e layout).
+  - `illustrator`: `~/mcp-servers/illustrator-mcp` + fallback `skills/adobe-producao-publicitaria/scripts/run_adobe_jsx.sh` (vetores e CMYK/fechamento).
+  - `magnific`: `https://mcp.magnific.com` (OAuth) — **ESTRITAMENTE banco de stock** (fotos, vetores, ilustrações, ícones); nunca gastar créditos com remoção de fundo ou upscale.
+- **Vetorização local (Apple Silicon):** `~/.venvs/unlimited-svg` (`unlimited-svg-mlx`); temperatura `0–0.3` (logos/diagramas) ou `0.5–0.8` (fotos); compor PNG transparente sobre branco antes de vetorizar.
+- **Referência opcional fora da Adobe (`CLI-Anything`):** `https://github.com/HKUDS/CLI-Anything` apenas para futuros softwares fora da Adobe (Blender, Inkscape, LibreOffice, Zoom, Audacity) — nunca substitui MCPs/JSX Adobe no macOS.
+- **Regras fixas de produção:** novo doc `1080×1350 px`, Pranchetas ativadas, `150 ppcm`, RGB 8 bit, branco, `sRGB IEC61966-2.1`, pixels quadrados; guias em todas as pranchetas `#FF0000`, `3×3`, margem `90 px` nos 4 lados, limpar existentes; par obrigatório `feed-N` + `story-N` (`1080×1920 px`) e `carrossel-<n>-<slide>` em linha à direita; pastas (topo → base) `logo` (vermelho), `text` (`information`, `title`, `paragraph`, laranja), `imgs` (`effect`, amarelo), `background` (verde-água); importação sempre **Colocar Incorporado** e vetores como **Objeto Inteligente** (editar no Illustrator com `Cmd+S`).
+
 ### Regra Estrita de Carregamento de Skills (Economia de Contexto)
 
 > **Leia APENAS [`skills/INDEX.md`](./skills/INDEX.md) no início da sessão.**
