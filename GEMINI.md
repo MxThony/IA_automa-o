@@ -53,3 +53,13 @@ Sempre que o usuário digitar apenas **`encerrar`**:
   2. Quando aplicável para testes de movimento/vídeo sem custo, testar primeiro gratuitamente no **Wan 2.2**.
   3. **Nunca** gastar créditos pagos de vídeo no **Google Flow (Veo / Omni)**, **Kling** ou **Magnific** sem apresentar antes a cotação de créditos e receber aprovação explícita do usuário (passando `max_credits` explícito apenas após aprovação).
 - **Login manual**: nunca peça senhas nem tente efetuar login pelo usuário; para autenticar o Google Flow, apenas abra o Chrome dedicado (`npm --prefix /Users/macbookpro/mcp-servers/flow-mcp run login`) e avise o usuário.
+
+---
+
+## 4. Roteamento de Executores no Mac (resumo)
+
+Detalhes: [`skills/roteamento-agentes-local/SKILL.md`](./skills/roteamento-agentes-local/SKILL.md).
+- **Aider Local** (`aider-local [skill]`, `flint-1.1`, custo zero): CSS/HTML, responsividade, refatoração mecânica, scripts simples, docs, `/ask`. Arquivos explícitos + caminho único.
+- **OpenCode / Grok** (cotas free): paralelo, tarefas médias, segunda opinião. **`agy`** (cota semanal): arquitetura, bug multi-arquivo, revisão crítica, destravar o local.
+- **Colab Pro**: renders pesados em `/content/work`.
+- Aider: só `GEMINI.md` + `INDEX.md` fixos; 1 skill sob demanda. Hub no Drive é a única fonte.

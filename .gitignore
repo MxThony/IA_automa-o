@@ -35,3 +35,4 @@ node_modules/
 repertorio/videos/*
 !repertorio/videos/.gitkeep
 
+.aider*

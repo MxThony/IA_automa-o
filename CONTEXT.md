@@ -46,6 +46,14 @@ Sempre que criarmos ou estruturarmos um site:
 - **Referência opcional fora da Adobe (`CLI-Anything`):** `https://github.com/HKUDS/CLI-Anything` apenas para futuros softwares fora da Adobe (Blender, Inkscape, LibreOffice, Zoom, Audacity) — nunca substitui MCPs/JSX Adobe no macOS.
 - **Regras fixas de produção:** novo doc `1080×1350 px`, Pranchetas ativadas, `150 ppcm`, RGB 8 bit, branco, `sRGB IEC61966-2.1`, pixels quadrados; guias em todas as pranchetas `#FF0000`, `3×3`, margem `90 px` nos 4 lados, limpar existentes; par obrigatório `feed-N` + `story-N` (`1080×1920 px`) e `carrossel-<n>-<slide>` em linha à direita; pastas (topo → base) `logo` (vermelho), `text` (`information`, `title`, `paragraph`, laranja), `imgs` (`effect`, amarelo), `background` (verde-água); importação sempre **Colocar Incorporado** e vetores como **Objeto Inteligente** (editar no Illustrator com `Cmd+S`).
 
+### Roteamento de Executores no Mac (Aider Local + Ollama)
+
+Detalhes: [`skills/roteamento-agentes-local/SKILL.md`](./skills/roteamento-agentes-local/SKILL.md).
+- **Aider Local** (`aider-local [skill]`, `flint-1.1`, custo zero): CSS/HTML, responsividade, refatoração mecânica, scripts simples, docs, `/ask`. Arquivos explícitos + caminho único.
+- **OpenCode / Grok** (cotas free): paralelo, tarefas médias, segunda opinião. **`agy`** (cota semanal): arquitetura, bug multi-arquivo, revisão crítica, destravar o local.
+- **Colab Pro**: renders pesados em `/content/work`.
+- Aider: só `GEMINI.md` + `INDEX.md` fixos; 1 skill sob demanda. Hub no Drive é a única fonte.
+
 ### Regra Estrita de Carregamento de Skills (Economia de Contexto)
 
 > **Leia APENAS [`skills/INDEX.md`](./skills/INDEX.md) no início da sessão.**
@@ -83,6 +91,7 @@ IA_automa-o/
 │   ├── diretor-arte-video.md  # Design anti-slop, Motion/Remotion, repertorio multimodal, Blender e ponte Adobe
 │   └── revisor-qualidade.md   # Revisao anti-slop (texto-humano), code review e auditoria visual
 ├── scripts/
+│   ├── aider_local.sh         # Abre o Aider Local (Ollama flint-1.1) com GEMINI.md + skills/INDEX.md e skills sob demanda
 │   ├── anotar_aula.py         # Captura continua (BlackHole), faster-whisper + Ollama/Gemini -> Obsidian (--play / --pause / --stop)
 │   ├── exportar_branding.py   # Exporta HTML standalone + PDF Alta (Playwright) + PDF Low (Ghostscript) com links
 │   ├── llm_router.py          # Cliente GitHub Models (models.inference.ai.azure.com)

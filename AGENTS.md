@@ -27,3 +27,10 @@ Este arquivo espelha [`GEMINI.md`](./GEMINI.md) para compatibilidade com múltip
 - O MCP `flow` roda com `FLOW_MCP_DEFAULT_MAX_CREDITS=0` (*quote-only* / *dry-run* para vídeos pagos; imagens **Nano Banana 3** custam `0` créditos).
 - Ordem obrigatória: (1) gerar frames/rascunhos/imagens gratuitas primeiro (Nano Banana 3 / cota diária), (2) testar gratuito no Wan 2.2 quando aplicável, (3) só gastar créditos de vídeo no Flow (Veo/Omni), Kling ou Magnific após cotação e aprovação explícita do usuário.
 - Nunca pedir senha nem tentar logar pelo usuário; para login no Flow, apenas abrir o Chrome dedicado (`npm --prefix /Users/macbookpro/mcp-servers/flow-mcp run login`) e avisar o usuário.
+
+## 4. Roteamento de Executores no Mac (resumo)
+Detalhes: [`skills/roteamento-agentes-local/SKILL.md`](./skills/roteamento-agentes-local/SKILL.md).
+- **Aider Local** (`aider-local [skill]`, `flint-1.1`, custo zero): CSS/HTML, responsividade, refatoração mecânica, scripts simples, docs, `/ask`. Arquivos explícitos + caminho único.
+- **OpenCode / Grok** (cotas free): paralelo, tarefas médias, segunda opinião. **`agy`** (cota semanal): arquitetura, bug multi-arquivo, revisão crítica, destravar o local.
+- **Colab Pro**: renders pesados em `/content/work`.
+- Aider: só `GEMINI.md` + `INDEX.md` fixos; 1 skill sob demanda. Hub no Drive é a única fonte.
