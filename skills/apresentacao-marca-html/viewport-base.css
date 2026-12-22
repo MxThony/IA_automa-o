@@ -12,6 +12,10 @@ body {
     margin: 0;
     overflow: hidden;
     background: var(--stage-bg, #000);
+    height: 100dvh;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    overscroll-behavior: none;
 }
 
 /* 2. Full-window deck viewport */
@@ -20,6 +24,10 @@ body {
     inset: 0;
     overflow: hidden;
     background: var(--stage-bg, #000);
+    height: 100dvh;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    overscroll-behavior: none;
 }
 
 /* 3. Fixed 16:9 design canvas.
@@ -43,7 +51,7 @@ body {
     width: 1920px;
     height: 1080px;
     overflow: hidden;
-    display: block;
+    display: none;
     visibility: hidden;
     opacity: 0;
     pointer-events: none;
@@ -56,6 +64,7 @@ body {
     opacity: 1;
     pointer-events: auto;
     z-index: 1;
+    display: block;
 }
 
 /* 5. Keep media inside authored slide bounds */
@@ -71,7 +80,7 @@ svg {
 .deck-controls {
     position: fixed;
     left: 50%;
-    bottom: 22px;
+    bottom: max(20px, env(safe-area-inset-bottom, 20px));
     transform: translateX(-50%);
     z-index: 1000;
 }
@@ -117,6 +126,16 @@ svg {
         page-break-after: auto;
     }
 
+    /* Remove SMask-causing masks / shadows for clean PDF rasterization */
+    .sig-line,
+    .sig-line.glow,
+    .card,
+    .bar {
+        box-shadow: none !important;
+        filter: none !important;
+        backdrop-filter: none !important;
+    }
+
     .deck-controls {
         display: none !important;
     }
@@ -128,6 +147,6 @@ svg {
     *::before,
     *::after {
         animation-duration: 0.01ms !important;
-        transition-duration: 0.2s !important;
+        transition-duration: 0.2ms !important;
     }
 }

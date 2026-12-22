@@ -9,7 +9,7 @@ Reference architecture for generating slide presentations. Every presentation fo
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Presentation Title</title>
 
     <!-- Fonts: use Fontshare or Google Fonts — never system fonts -->
@@ -112,14 +112,31 @@ Reference architecture for generating slide presentations. Every presentation fo
             }
 
             setupStageScale() {
+                const getViewportSize = () => {
+                    if (window.visualViewport) {
+                        return {
+                            width: window.visualViewport.width,
+                            height: window.visualViewport.height,
+                        };
+                    }
+                    return {
+                        width: window.innerWidth,
+                        height: window.innerHeight,
+                    };
+                };
                 const scale = () => {
-                    const factor = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
-                    const x = (window.innerWidth - 1920 * factor) / 2;
-                    const y = (window.innerHeight - 1080 * factor) / 2;
-                    this.stage.style.transform = `translate(${x}px, ${y}px) scale(${factor})`;
+                    const { width: vw, height: vh } = getViewportSize();
+                    const factor = Math.min(vw / 1920, vh / 1080);
+                    const x = (vw - 1920 * factor) / 2;
+                    const y = (vh - 1080 * factor) / 2;
+                    this.stage.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${factor})`;
                 };
                 scale();
                 window.addEventListener('resize', scale);
+                window.addEventListener('orientationchange', scale);
+                if (window.visualViewport) {
+                    window.visualViewport.addEventListener('resize', scale);
+                }
             }
 
             setupKeyboardNav() {
@@ -178,7 +195,7 @@ Every presentation must include:
 
 Inline editing is a lightweight post-draft affordance. Do not ask the user whether they want it during the pre-generation Q&A. Include it by default unless the user explicitly asks for a locked/export-only presentation or no editing controls.
 
-**Do NOT use CSS `~` sibling selector for hover-based show/hide.** The CSS-only approach (`edit-hotzone:hover ~ .edit-toggle`) fails because `pointer-events: none` on the toggle button breaks the hover chain: user hovers hotzone -> button becomes visible -> mouse moves toward button -> leaves hotzone -> button disappears before click.
+**Do NOT use CSS `~` sibling selector for hover-based show/hide.** The CSS-only approach (`edit-hotzone:hover ~ .edit-toggle`) fails because `pointer-events: none` on the toggle button breaks the hover chain: user hovers hotzone -> button becomes visible -> mouse moves toward button -> leaves button -> button disappears before click.
 
 **Required approach: JS-based hover with 400ms delay timeout.**
 
@@ -229,7 +246,7 @@ hotzone.addEventListener('mouseenter', () => {
     editToggle.classList.add('show');
 });
 hotzone.addEventListener('mouseleave', () => {
-    hideTimeout = setTimeout(() => {
+    setTimeout(() => {
         if (!editor.isActive) editToggle.classList.remove('show');
     }, 400);
 });
@@ -237,13 +254,11 @@ editToggle.addEventListener('mouseenter', () => {
     clearTimeout(hideTimeout);
 });
 editToggle.addEventListener('mouseleave', () => {
-    hideTimeout = setTimeout(() => {
-        if (!editor.isActive) editToggle.classList.remove('show');
-    }, 400);
+    clearTimeout(hideTimeout);
 });
 
 // 3. Hotzone direct click
-hotzone.addEventListener('click', () => {
+document.getElementById('editToggle').addEventListener('click', () => {
     editor.toggleEditMode();
 });
 
