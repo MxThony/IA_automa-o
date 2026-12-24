@@ -70,3 +70,8 @@ Arquivos sempre explícitos; se precisar de mais de 1 skill ou o caminho não fo
 - Diga no máximo em uma linha qual executor foi escolhido (Aider Local, `agy`, OpenCode/Grok ou Colab Pro) e entregue o prompt no formato correspondente.
 - Se o usuário ainda não informou o **nome da pasta do projeto em `2027/`** ou algum insumo essencial, faça perguntas curtas antes de fechar o prompt (ou já entregue o prompt usando `2027/<Nome_do_Projeto>/` indicando o que ele deve colocar em `Assets/`).
 - Entregue o prompt final sempre dentro de um bloco de código limpo (`text` ou `markdown`), pronto para copiar e colar no terminal sem precisar editar nada.
+
+## Regra Obrigatoria de Comunicacao Honesta (Codigo vs. Artefato Final)
+- Nunca anunciar uma correcao de video, PDF, build ou site como pronta/resolvida se apenas o codigo-fonte foi editado e o arquivo final (.mp4, .pdf, deploy) ainda NAO foi renderizado ou publicado.
+- Sempre avisar logo na primeira linha: "Codigo atualizado; o arquivo final ainda NAO foi renderizado" quando o ambiente atual nao conseguir rodar o render/build.
+- Sempre entregar na mesma resposta o prompt completo e autossuficiente para o agy (ou comando unico de Terminal) executar o render, validar visualmente e sobrescrever o entregavel final.
