@@ -75,3 +75,10 @@ Arquivos sempre explícitos; se precisar de mais de 1 skill ou o caminho não fo
 - Nunca anunciar uma correcao de video, PDF, build ou site como pronta/resolvida se apenas o codigo-fonte foi editado e o arquivo final (.mp4, .pdf, deploy) ainda NAO foi renderizado ou publicado.
 - Sempre avisar logo na primeira linha: "Codigo atualizado; o arquivo final ainda NAO foi renderizado" quando o ambiente atual nao conseguir rodar o render/build.
 - Sempre entregar na mesma resposta o prompt completo e autossuficiente para o agy (ou comando unico de Terminal) executar o render, validar visualmente e sobrescrever o entregavel final.
+
+## Regra Obrigatoria: HTML Standalone Compativel com Safari (macOS e iPhone)
+- Todo brandbook, proposta ou apresentacao HTML final entregue em `05_FINALIZADOS/` DEVE ser 100% standalone (um unico arquivo `.html`), sem nenhuma dependencia local externa (`../`, `style.css` externo, fontes ou imagens em pastas vizinhas), pois o Safari bloqueia subrecursos fora da pasta do arquivo via `file://`.
+- Antes de embutir imagens raster em base64, redimensionar (maximo 1600px) e comprimir em JPEG/WebP (~82%) para manter o arquivo leve (2 MB a 6 MB) e fluido no iPhone. Manter logos em SVG.
+- Nunca usar `.webm` como unica midia de capa em HTML standalone (falha no Safari/iOS); usar imagem de capa embutida ou animacao leve em CSS/Canvas.
+- Aplicar sempre: `viewport-fit=cover`, `100dvh`/`100svh`, `visualViewport`, `safe-area-inset`, `-webkit-text-size-adjust: 100%`, `-webkit-backdrop-filter` e `overflow-x: clip` (nunca `overflow-x: hidden` em ancestrais de `position: sticky`).
+- Antes de entregar qualquer HTML final, rodar auditoria automatica confirmando zero `src`, `poster`, `url()` ou `<link href>` apontando para arquivos locais relativos.
